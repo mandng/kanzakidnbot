@@ -1,4 +1,3 @@
-
 import os
 import re
 import requests
@@ -33,14 +32,65 @@ def line(name, d):
     return f"{name}: ${price:,.0f} {arrow} {ch:+.2f}%/24h"
 
 
-def format_gold(value):
-    # API có thể trả giá vàng dưới dạng chuỗi
-    digits = re.sub(r"[^\d-]", "", str(value))
+def _parse_number(value):
+    if value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
 
-    if not digits:
+    s = str(value).strip()
+    if not s:
+        return None
+
+    # Giữ số, dấu chấm, dấu phẩy, dấu trừ
+    s = re.sub(r"[^\d.,-]", "", s)
+    if not s or s in ("-", ".", ","):
+        return None
+
+    # Nếu có cả dấu chấm và dấu phẩy: xác định dấu thập phân nằm ở cuối
+    if "." in s and "," in s:
+        if s.rfind(",") > s.rfind("."):
+            s = s.replace(".", "").replace(",", ".")
+        else:
+            s = s.replace(",", "")
+    elif "," in s:
+        parts = s.split(",")
+        # Nếu phần sau dấu phẩy có đúng 3 chữ số (vd: 132,500) -> dấu phân cách nghìn
+        if len(parts) == 2 and len(parts[1]) == 3:
+            s = s.replace(",", "")
+        else:
+            s = s.replace(",", ".")
+    elif "." in s:
+        parts = s.split(".")
+        # Nếu phần sau dấu chấm có đúng 3 chữ số (vd: 132.500) -> dấu phân cách nghìn
+        if len(parts) == 2 and len(parts[1]) == 3:
+            s = s.replace(".", "")
+
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def format_gold(value):
+    num = _parse_number(value)
+    if num is None or num <= 0:
         return "Không rõ"
 
-    return f"{int(digits):,}"
+    # Chuẩn hóa về đơn vị VNĐ (1 lượng)
+    if num < 1_000:
+        # Ví dụ: 132.5 (triệu đồng) -> 132,500,000
+        vnd = num * 1_000_000
+    elif num < 1_000_000:
+        # Ví dụ: 132500 (nghìn đồng) -> 132,500,000
+        vnd = num * 1_000
+    elif num > 1_000_000_000:
+        # Ví dụ: 1,325,000,000 (dư 1 số 0) -> 132,500,000
+        vnd = num / 10
+    else:
+        vnd = num
+
+    return f"{round(vnd):,}"
 
 
 def sjc():
@@ -72,7 +122,7 @@ def sjc():
                 return f"SJC (1 lượng): mua {buy} – bán {sell} đ"
 
         print("SJC error: Không tìm thấy dữ liệu SJC")
-        
+
     except Exception as e:
         print("SJC error:", repr(e))
 
@@ -100,6 +150,8 @@ def main():
         parts.append("Không lấy được giá quốc tế hôm nay.")
 
     parts.append("🇻🇳 " + sjc())
+    parts.append("")
+    parts.append("chúc thí chủ ngày mới zui zẻ")
 
     message = "\n".join(parts)
 
