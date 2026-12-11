@@ -1,8 +1,10 @@
 name: daily-telegram
+
 on:
   schedule:
     - cron: "0 1 * * *"
   workflow_dispatch:
+
 jobs:
   send:
     runs-on: ubuntu-latest
